@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#080a14" />
+  <title>NIX — BMX en la Plaza de la Catedral Vieja</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23080a14'/%3E%3Ctext x='32' y='44' font-family='Arial Black,Arial' font-size='30' font-weight='900' text-anchor='middle' fill='%23b6ff3d'%3EN%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="gl" aria-label="Escena 3D del juego"></canvas>
+
+  <!-- ============================== HUD ============================== -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="brand">
+        <strong>NIX</strong>
+        <span>PLAZA DE LA CATEDRAL VIEJA<br><small>BMX · Y2K STREET RUN</small></span>
+      </div>
+      <div class="score-wrap">
+        <span class="hud-label">PUNTOS</span>
+        <strong id="hud-score">000000</strong>
+        <span class="hud-best">MEJOR <b id="hud-best">0</b></span>
+      </div>
+      <div class="lives-wrap">
+        <span class="hud-label">VIDAS</span>
+        <div id="lives" class="lives"></div>
+      </div>
+    </div>
+
+    <div id="combo" class="combo">
+      <span id="combo-x">x2</span>
+      <small>COMBO</small>
+    </div>
+
+    <div id="feed" aria-live="polite"></div>
+
+    <div class="hud-right">
+      <div class="speedo"><strong id="hud-speed">0</strong><span>KM/H</span></div>
+      <div class="boost">
+        <div class="boost-head"><span>BOOST</span><b id="hud-boost-pct">60%</b></div>
+        <div class="boost-track"><i id="hud-boost-fill"></i></div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="hud-hint">
+        <kbd>A</kbd><kbd>D</kbd> cargar
+        <kbd>ESPACIO</kbd> saltar
+        <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd><kbd>I</kbd> trucos
+        <kbd>SHIFT</kbd> boost
+      </div>
+      <div class="hud-dist"><strong id="hud-dist">0</strong> M</div>
+    </div>
+    <div id="guard"></div>
+  </div>
+
+  <!-- ============================= MENU ============================== -->
+  <div id="overlay-menu" class="overlay show">
+    <div class="menu-wrap">
+      <div class="eyebrow"><span class="dot"></span> BMX STREET · RUN NOCTURNO</div>
+      <h1 class="logo" data-text="NIX">NIX</h1>
+      <div class="tagline">PLAZA DE LA CATEDRAL VIEJA</div>
+      <p class="blurb">
+        Pedalea por la plaza gótica, salta <b>alcantarillas abiertas</b>, esquiva a los
+        vecinos y revienta barriles <b class="boom">BOOM!</b> mientras encadenas
+        <b>trucos</b> bajo la luna.
+      </p>
+      <div class="menu-actions">
+        <button id="btn-play" class="btn btn-primary" aria-label="Play"><span class="btn-k">▶</span> PLAY</button>
+        <div class="menu-meta">
+          <span>MEJOR MARCA</span>
+          <strong id="menu-best">000000</strong>
+        </div>
+      </div>
+      <div class="controls-grid">
+        <div><kbd>A</kbd><kbd>D</kbd><span>trazar / cargar</span></div>
+        <div><kbd>W</kbd><kbd>ESPACIO</kbd><span>saltar (mantén para más altura)</span></div>
+        <div><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd><kbd>I</kbd><span>trucos en el aire</span></div>
+        <div><kbd>SHIFT</kbd><span>boost</span><kbd>S</kbd><span>frenar</span></div>
+      </div>
+      <div class="menu-foot">PBR procedural · tela Verlet real · humo volcánico · profundidad de campo</div>
+    </div>
+    <div class="menu-sticker s1">Y2K<br><small>· 2004 ·</small></div>
+    <div class="menu-sticker s2">BMX<br><small>NO RULES</small></div>
+  </div>
+
+  <!-- ============================= PAUSE ============================= -->
+  <div id="overlay-pause" class="overlay center">
+    <div class="panel">
+      <div class="eyebrow"><span class="dot"></span> EN PAUSA</div>
+      <h2 class="panel-title">RESPIRA</h2>
+      <p class="panel-text">La catedral sigue ahí fuera. NIX también.</p>
+      <div class="panel-actions">
+        <button id="btn-resume" class="btn btn-primary"><span class="btn-k">▶</span> SEGUIR</button>
+      </div>
+      <div class="panel-hint"><kbd>ESC</kbd> continuar &nbsp;·&nbsp; <kbd>M</kbd> silenciar</div>
+    </div>
+  </div>
+
+  <!-- ============================ GAME OVER ========================= -->
+  <div id="overlay-over" class="overlay center">
+    <div class="panel panel-over">
+      <div class="eyebrow danger"><span class="dot"></span> FIN DEL RUN</div>
+      <h2 class="panel-title">GUANTE AL SUELO</h2>
+      <p class="panel-text" id="over-line">NIX necesita volver a intentarlo.</p>
+      <div class="stats">
+        <div><span>PUNTOS</span><strong id="over-score">0</strong></div>
+        <div><span>DISTANCIA</span><strong id="over-dist">0 m</strong></div>
+        <div><span>CASSETTES</span><strong id="over-tokens">0</strong></div>
+        <div><span>MEJOR MARCA</span><strong id="over-best">0</strong></div>
+      </div>
+      <div class="panel-actions">
+        <button id="btn-again" class="btn btn-primary"><span class="btn-k">↻</span> OTRA VUELTA</button>
+      </div>
+      <div class="panel-hint"><kbd>ENTER</kbd> reintentar &nbsp;·&nbsp; <kbd>M</kbd> silenciar</div>
+    </div>
+  </div>
+
+  <!-- ============================= TOUCH ============================= -->
+  <div id="touch" aria-hidden="true">
+    <div class="t-pad t-left">
+      <button data-act="left">◀</button>
+      <button data-act="right">▶</button>
+    </div>
+    <div class="t-pad t-tricks">
+      <button data-trick="nohander">J</button>
+      <button data-trick="barspin">K</button>
+      <button data-trick="spin360">L</button>
+      <button data-trick="table">I</button>
+    </div>
+    <div class="t-pad t-right">
+      <button data-act="boost">BOOST</button>
+      <button data-act="jump" class="jump">SALTAR</button>
+    </div>
+  </div>
+
+  <div id="fatal" class="hidden"></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
